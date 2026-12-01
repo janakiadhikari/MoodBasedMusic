@@ -1,180 +1,466 @@
 
+# Personal Music Companion
+# Play and recommend music using audio features
 
-def main():
-    print("Welcome to your personal music companion!")
-   
+import os
+import random
+import csv
+
+# Music folder and file settings
+MUSIC_FOLDER = r"C:\music"
+
+SOURCE_ANALYSIS_FILE = os.path.join(
+    MUSIC_FOLDER, "music_analysis.csv"
+)
+
+ANALYSIS_FILE = os.path.join(
+    MUSIC_FOLDER, "organized_music.csv"
+)
+
+SUPPORTED_FORMATS = (".mp3", ".m4a", ".mp4", ".wav", ".wma")
+
+ENERGY_THRESHOLD = 0.15
+TEMPO_THRESHOLD = 110
+
+# Audio groups
+AUDIO_GROUPS = {
+    "High Energy and Fast Tempo": {
+        "energy": "high",
+        "tempo": "fast"
+    },
+    "High Energy and Slow Tempo": {
+        "energy": "high",
+        "tempo": "slow"
+    },
+    "Low Energy and Fast Tempo": {
+        "energy": "low",
+        "tempo": "fast"
+    },
+    "Low Energy and Slow Tempo": {
+        "energy": "low",
+        "tempo": "slow"
+    }
+}
+
+# Mood choices and their suggested audio groups
+MOOD_GROUPS = {
+    "happy": [
+        "High Energy and Fast Tempo",
+        "Low Energy and Fast Tempo"
+    ],
+    "sad": [
+        "Low Energy and Slow Tempo",
+        "Low Energy and Fast Tempo"
+    ],
+    "angry": [
+        "High Energy and Fast Tempo",
+        "High Energy and Slow Tempo"
+    ],
+    "relaxed": [
+        "Low Energy and Slow Tempo"
+    ],
+    "romantic": [
+        "Low Energy and Slow Tempo",
+        "High Energy and Slow Tempo"
+    ],
+    "motivated": [
+        "High Energy and Fast Tempo"
+    ],
+    "energetic": [
+        "High Energy and Fast Tempo",
+        "High Energy and Slow Tempo"
+    ],
+    "nostalgic": [
+        "Low Energy and Slow Tempo"
+    ],
+    "peaceful": [
+        "Low Energy and Slow Tempo"
+    ],
+    "lonely": [
+        "Low Energy and Slow Tempo"
+    ],
+    "confident": [
+        "High Energy and Fast Tempo"
+    ],
+    "dreamy": [
+        "Low Energy and Slow Tempo"
+    ],
+    "playful": [
+        "High Energy and Fast Tempo"
+    ],
+    "focused": [
+        "Low Energy and Fast Tempo",
+        "Low Energy and Slow Tempo"
+    ],
+    "emotional": [
+        "Low Energy and Slow Tempo",
+        "High Energy and Slow Tempo"
+    ]
+}
+
+
+# Load organized music data
+def load_music():
+
+    songs = []
+
+    try:
+        with open(
+            ANALYSIS_FILE,
+            "r",
+            newline="",
+            encoding="utf-8"
+        ) as file:
+
+            reader = csv.DictReader(file)
+
+            for row in reader:
+
+                song = {
+                    "filename": row["Filename"],
+                    "energy": float(row["Energy"]),
+                    "tempo": float(row["Tempo"]),
+                    "category": row["Category"]
+                }
+
+                songs.append(song)
+
+    except FileNotFoundError:
+        print("Organized music file not found!")
+        print("Please run the music organization process first.")
+
+    except (KeyError, ValueError, csv.Error) as error:
+        print("Error reading music data:", error)
+
+    return songs
+
+
+# Automatically organize music using energy and tempo
+def organize_music():
+
+    if not os.path.exists(SOURCE_ANALYSIS_FILE):
+        print("Music analysis file not found!")
+        print("Please run analyze_song.py first.")
+        return
+
+    organized_songs = []
+
+    try:
+        with open(
+            SOURCE_ANALYSIS_FILE,
+            "r",
+            newline="",
+            encoding="utf-8"
+        ) as file:
+
+            reader = csv.DictReader(file)
+
+            for row in reader:
+
+                energy = float(row["Energy"])
+                tempo = float(row["Tempo"])
+
+                if energy >= ENERGY_THRESHOLD and tempo >= TEMPO_THRESHOLD:
+                    category = "High Energy and Fast Tempo"
+
+                elif energy >= ENERGY_THRESHOLD and tempo < TEMPO_THRESHOLD:
+                    category = "High Energy and Slow Tempo"
+
+                elif energy < ENERGY_THRESHOLD and tempo >= TEMPO_THRESHOLD:
+                    category = "Low Energy and Fast Tempo"
+
+                else:
+                    category = "Low Energy and Slow Tempo"
+
+                organized_songs.append({
+                    "Filename": row["Filename"],
+                    "Energy": energy,
+                    "Tempo": tempo,
+                    "Category": category
+                })
+
+        with open(
+            ANALYSIS_FILE,
+            "w",
+            newline="",
+            encoding="utf-8"
+        ) as file:
+
+            fieldnames = [
+                "Filename",
+                "Energy",
+                "Tempo",
+                "Category"
+            ]
+
+            writer = csv.DictWriter(
+                file,
+                fieldnames=fieldnames
+            )
+
+            writer.writeheader()
+            writer.writerows(organized_songs)
+
+        print("\nMusic organization successful!")
+        print("Total analyzed songs:", len(organized_songs))
+
+        print("\n===== ORGANIZATION SUMMARY =====")
+
+        categories = {}
+
+        for song in organized_songs:
+            category = song["Category"]
+            categories[category] = categories.get(category, 0) + 1
+
+        for category, count in categories.items():
+            print(f"{category}: {count} songs")
+
+        print("\nSaved to:", ANALYSIS_FILE)
+
+    except (KeyError, ValueError, csv.Error) as error:
+        print("Error organizing music:", error)
+
+
+# Get all music files
+def get_music_files():
+
+    files = []
+
+    if not os.path.isdir(MUSIC_FOLDER):
+        print("Music folder not found!")
+        return files
+
+    for filename in os.listdir(MUSIC_FOLDER):
+
+        path = os.path.join(MUSIC_FOLDER, filename)
+
+        if (
+            os.path.isfile(path)
+            and filename.lower().endswith(SUPPORTED_FORMATS)
+        ):
+            files.append(filename)
+
+    return sorted(files)
+
+
+# Choose songs based on mood
+def choose_mood():
+
+    songs = load_music()
+
+    if not songs:
+        return
+
+    moods = list(MOOD_GROUPS.keys())
 
     while True:
-        choice = display_menu()
 
-        if choice == "1":
-            choose_mood()
+        print("\n===== CHOOSE YOUR MOOD =====")
 
-        elif choice == "2":
-            print("Mixed music selected")
+        for number, mood in enumerate(moods, start=1):
+            print(f"{number}. {mood.capitalize()}")
 
-        elif choice == "3":
-            print("Spiritual / Bhajan")
+        print("0. Return to main menu")
 
-        elif choice == "4":
-            print("My favourite playlist")
+        choice = input("\nHow are you feeling? ").strip()
 
-        elif choice == "5":
-            print("Thank you for using your music companion!")
+        if choice == "0":
             break
-        else :
-            print("Invalid input ")
 
+        if not choice.isdigit() or not (
+            1 <= int(choice) <= len(moods)
+        ):
+            print("Invalid choice!")
+            continue
+
+        selected_mood = moods[int(choice) - 1]
+
+        suggested_groups = MOOD_GROUPS[selected_mood]
+
+        # Find songs belonging to the selected audio groups
+        matching_songs = []
+        seen_filenames = set()
+
+        for song in songs:
+
+            if song["category"] in suggested_groups:
+
+                filename = song["filename"]
+
+                # Avoid duplicate entries in one mood playlist
+                if filename not in seen_filenames:
+
+                    matching_songs.append(song)
+                    seen_filenames.add(filename)
+
+        if not matching_songs:
+            print("No songs available for this recommendation.")
+            continue
+
+        print(f"\nSuggested music for {selected_mood.capitalize()}")
+        print("Songs found:", len(matching_songs))
+
+        play_playlist(matching_songs, show_details=True)
+
+
+# Choose songs using audio groups
+def choose_audio_group():
+
+    songs = load_music()
+
+    if not songs:
+        print("No organized music available!")
+        return
+
+    categories = list(AUDIO_GROUPS.keys())
+
+    while True:
+
+        print("\n===== AUDIO-BASED MUSIC GROUPS =====")
+
+        for number, category in enumerate(categories, start=1):
+            print(f"{number}. {category}")
+
+        print("0. Return to main menu")
+
+        choice = input("\nEnter your choice: ").strip()
+
+        if choice == "0":
+            break
+
+        if not choice.isdigit() or not (
+            1 <= int(choice) <= len(categories)
+        ):
+            print("Invalid choice!")
+            continue
+
+        selected_category = categories[int(choice) - 1]
+
+        matching_songs = [
+            song for song in songs
+            if song["category"] == selected_category
+        ]
+
+        print("\nSelected group:", selected_category)
+        print("Total songs:", len(matching_songs))
+
+        play_playlist(matching_songs, show_details=True)
+
+
+# Play songs in random order
+def play_playlist(songs, show_details=False):
+
+    if not songs:
+        print("No songs available!")
+        return
+
+    playlist = songs.copy()
+    random.shuffle(playlist)
+
+    print("\n===== YOUR PLAYLIST =====")
+    print("Total songs:", len(playlist))
+
+    for index, item in enumerate(playlist, start=1):
+
+        # Support both analyzed song records and filenames
+        if isinstance(item, dict):
+
+            filename = item["filename"]
+
+        else:
+
+            filename = item
+            item = None
+
+        song_path = os.path.join(MUSIC_FOLDER, filename)
+
+        if not os.path.exists(song_path):
+            print(f"File not found: {filename}")
+            continue
+
+        print(f"\nNow playing ({index}/{len(playlist)}): {filename}")
+
+        # Explain why an analyzed song was recommended
+        if show_details and item is not None:
+
+            print("\nRecommendation details:")
+            print("Audio group:", item["category"])
+            print(f"Energy: {item['energy']:.4f}")
+            print(f"Tempo: {item['tempo']:.2f} BPM")
+
+        os.startfile(song_path)
+
+        choice = input(
+            "\nPress Enter for next song or 0 to stop: "
+        ).strip()
+
+        if choice == "0":
+            print("Playlist stopped.")
+            break
+
+    else:
+        print("\nYou have listened to all songs!")
+
+
+# Play mixed music
+def play_mixed_music():
+
+    songs = get_music_files()
+
+    if not songs:
+        print("No music files found!")
+        return
+
+    print("\n===== MIXED MUSIC PLAYLIST =====")
+
+    play_playlist(songs)
+
+
+# Main menu
 def display_menu():
+
     print("\n===== MOOD MUSIC PLAYER =====")
     print("1. Choose your mood")
     print("2. Mixed music")
     print("3. Bhajan")
     print("4. My favourite playlist")
     print("5. Exit")
-    select = input("Enter your choice: ")
-    return select
+    print("6. Audio-based music groups")
 
-def display_moods(moodsongs):
-    print("\nAvailable moods:")
-
-    for mood in moodsongs:
-        print("-", mood)
+    return input("Enter your choice: ").strip()
 
 
+# Main program
+def main():
 
-def choose_mood():
-   
-    moodsongs = {
-        "happy": [
-            {"title": "Perfect", "artist": "Ed Sheeran", "language": "English"},
-            {"title": "Song B", "artist": "Artist B", "language": "Hindi"},
-            {"title": "Song C", "artist": "Artist C", "language": "Nepali"}
-        ],
-
-        "sad": [
-            {"title": "Song D", "artist": "Artist D", "language": "Hindi"},
-            {"title": "Song E", "artist": "Artist E", "language": "English"},
-            {"title": "Song F", "artist": "Artist F", "language": "Nepali"}
-        ],
-
-        "angry": [
-            {"title": "Song G", "artist": "Artist G", "language": "English"},
-            {"title": "Song H", "artist": "Artist H", "language": "Hindi"},
-            {"title": "Song I", "artist": "Artist I", "language": "Nepali"}
-        ],
-
-        "relaxed": [
-            {"title": "Song J", "artist": "Artist J", "language": "Nepali"},
-            {"title": "Song K", "artist": "Artist K", "language": "Hindi"},
-            {"title": "Song L", "artist": "Artist L", "language": "English"}
-        ],
-
-        "romantic": [
-            {"title": "Song M", "artist": "Artist M", "language": "Hindi"},
-            {"title": "Song N", "artist": "Artist N", "language": "English"},
-            {"title": "Song O", "artist": "Artist O", "language": "Nepali"}
-        ],
-
-        "motivated": [
-            {"title": "Song P", "artist": "Artist P", "language": "English"},
-            {"title": "Song Q", "artist": "Artist Q", "language": "Hindi"},
-            {"title": "Song R", "artist": "Artist R", "language": "Nepali"}
-        ],
-
-        "energetic": [
-            {"title": "Song S", "artist": "Artist S", "language": "Hindi"},
-            {"title": "Song T", "artist": "Artist T", "language": "English"},
-            {"title": "Song U", "artist": "Artist U", "language": "Nepali"}
-        ],
-
-        "nostalgic": [
-            {"title": "Song V", "artist": "Artist V", "language": "Hindi"},
-            {"title": "Song W", "artist": "Artist W", "language": "Nepali"},
-            {"title": "Song X", "artist": "Artist X", "language": "English"}
-        ],
-
-        "peaceful": [
-            {"title": "Song Y", "artist": "Artist Y", "language": "Nepali"},
-            {"title": "Song Z", "artist": "Artist Z", "language": "English"},
-            {"title": "Song AA", "artist": "Artist AA", "language": "Hindi"}
-        ],
-
-        "lonely": [
-            {"title": "Song AB", "artist": "Artist AB", "language": "English"},
-            {"title": "Song AC", "artist": "Artist AC", "language": "Hindi"},
-            {"title": "Song AD", "artist": "Artist AD", "language": "Nepali"}
-        ],
-
-        "confident": [
-            {"title": "Song AE", "artist": "Artist AE", "language": "English"},
-            {"title": "Song AF", "artist": "Artist AF", "language": "Hindi"},
-            {"title": "Song AG", "artist": "Artist AG", "language": "Nepali"}
-        ],
-
-        "dreamy": [
-            {"title": "Song AH", "artist": "Artist AH", "language": "Hindi"},
-            {"title": "Song AI", "artist": "Artist AI", "language": "English"},
-            {"title": "Song AJ", "artist": "Artist AJ", "language": "Nepali"}
-        ],
-
-        "playful": [
-            {"title": "Song AK", "artist": "Artist AK", "language": "Hindi"},
-            {"title": "Song AL", "artist": "Artist AL", "language": "Nepali"},
-            {"title": "Song AM", "artist": "Artist AM", "language": "English"}
-        ],
-
-        "focused": [
-            {"title": "Song AN", "artist": "Artist AN", "language": "English"},
-            {"title": "Song AO", "artist": "Artist AO", "language": "Hindi"},
-            {"title": "Song AP", "artist": "Artist AP", "language": "Nepali"}
-        ],
-
-        "emotional": [
-            {"title": "Song AQ", "artist": "Artist AQ", "language": "Hindi"},
-            {"title": "Song AR", "artist": "Artist AR", "language": "English"},
-            {"title": "Song AS", "artist": "Artist AS", "language": "Nepali"}
-        ]
-    }
+    print("Welcome to your personal music companion!")
 
     while True:
-        print("\n1. Choose your moodtype to listen music")
-        print("2. See available moods ")
-    
-        option = input("Enter your choice: ")
-        if option == "1":
-            mood = input("What mood are you in today? ").strip().lower()
-            if mood in moodsongs:
-                print(f"Here are your {mood} songs:")
 
-                for song in moodsongs[mood]:
-                    print(f"{song['title']} - {song['artist']} ({song['language']})")
-            else:
-                print("Mood not found. Please check the available moods.")
-    
-        
-        elif option == "2":
-            display_moods(moodsongs)
+        choice = display_menu()
+
+        if choice == "1":
+            choose_mood()
+
+        elif choice == "2":
+            play_mixed_music()
+
+        elif choice == "3":
+            print("Spiritual / Bhajan - coming soon!")
+
+        elif choice == "4":
+            print("My favourite playlist - coming soon!")
+
+        elif choice == "5":
+            print("Thank you for using your music companion!")
+            break
+
+        elif choice == "6":
+            choose_audio_group()
 
         else:
-            print("Invalid choice!")
+            print("Invalid input!")
 
-        exit_mood=False
-        while True:
-            again = input("Do you want to choose another mood? (yes/no): ").strip().lower()
-        
-            if again == "yes":
-               
-                break
-            elif again == "no":
-                exit_mood=True
-                break
-           
-            else:
-                print("Please enter yes or no.")
-                   
-        if exit_mood:
-            break
+
 if __name__ == "__main__":
     main()
-
